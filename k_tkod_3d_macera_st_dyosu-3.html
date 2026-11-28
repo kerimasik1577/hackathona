@@ -1,0 +1,1072 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KâğıtKod 3D Macera Stüdyosu</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Nunito', sans-serif;
+            background: linear-gradient(180deg, #0284c7 0%, #38bdf8 48%, #bae6fd 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        h1, h2, h3, .game-font {
+            font-family: 'Fredoka', sans-serif;
+        }
+
+        /* 3D Oyun Butonu Efekti */
+        .btn-3d {
+            transition: all 0.12s ease;
+            box-shadow: 0 5px 0 rgba(0, 0, 0, 0.25);
+        }
+        .btn-3d:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 7px 0 rgba(0, 0, 0, 0.25);
+        }
+        .btn-3d:active {
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 rgba(0, 0, 0, 0.25);
+        }
+
+        /* Sabit Kameralı 3D Sahne Alanı */
+        #three-container {
+            width: 100%;
+            height: 100%;
+            min-height: 360px;
+        }
+        #three-container canvas {
+            display: block;
+            width: 100% !important;
+            height: 100% !important;
+            border-radius: 1.25rem;
+        }
+
+        /* Çarpma / Hata Titreme Animasyonu */
+        @keyframes shakeError {
+            0%, 100% { transform: translateX(0); }
+            20% { transform: translateX(-8px); }
+            40% { transform: translateX(8px); }
+            60% { transform: translateX(-6px); }
+            80% { transform: translateX(6px); }
+        }
+        .animate-shake {
+            animation: shakeError 0.4s ease-in-out;
+        }
+    </style>
+</head>
+<body class="p-3 md:p-5 relative select-none">
+    <div class="max-w-7xl mx-auto relative z-10">
+        <!-- Üst Oyun Barı (HUD) -->
+        <header class="mb-4 bg-white/95 backdrop-blur-md p-3.5 md:p-4 rounded-3xl shadow-lg border-4 border-amber-300 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center text-2xl shadow-md border-2 border-white">
+                    🏝️
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h1 class="text-xl md:text-2xl font-bold text-slate-800 tracking-tight">KâğıtKod 3D Macera</h1>
+                        <span class="px-2.5 py-0.5 text-xs font-extrabold bg-emerald-500 text-white rounded-full shadow-sm">Bölüm <span id="level-num">1</span>/10</span>
+                    </div>
+                    <p id="level-goal-text" class="text-xs md:text-sm font-bold text-slate-500">Görev: Engelleri aş ve 3D ödüle ulaşıp topla!</p>
+                </div>
+            </div>
+
+            <!-- Yıldız Skor ve Bölüm Seçici -->
+            <div class="flex items-center gap-3">
+                <div class="flex items-center gap-1 bg-amber-50 px-3.5 py-2 rounded-2xl border-2 border-amber-200">
+                    <span class="text-xl opacity-30 transition-opacity" id="star-1">⭐</span>
+                    <span class="text-xl opacity-30 transition-opacity" id="star-2">⭐</span>
+                    <span class="text-xl opacity-30 transition-opacity" id="star-3">⭐</span>
+                    <span class="ml-1.5 text-sm font-extrabold text-amber-800"><span id="score-val">0</span> Puan</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="prevLevel()" class="btn-3d px-3.5 py-2.5 rounded-2xl bg-gradient-to-b from-slate-500 to-slate-700 text-white font-bold text-sm border-2 border-slate-400">
+                        ⬅ Önceki Harita
+                    </button>
+                    <button onclick="nextLevel()" class="btn-3d px-3.5 py-2.5 rounded-2xl bg-gradient-to-b from-sky-400 to-sky-600 text-white font-bold text-sm border-2 border-sky-300">
+                        Sonraki Harita ➔
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+            <!-- SOL PANEL: 3D Kahraman Seçimi & Bilgisayar Kısayolları -->
+            <div class="lg:col-span-4 bg-white/95 backdrop-blur-md p-4 rounded-3xl shadow-lg border-4 border-sky-200 flex flex-col justify-between">
+                <div>
+                    <h2 class="text-base font-bold text-sky-900 mb-3 flex items-center gap-2">
+                        <span>🐾</span> 3D Kahramanını Seç
+                    </h2>
+                    <div id="character-list" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-1 gap-2.5">
+                        <!-- JS ile doldurulacak -->
+                    </div>
+                </div>
+                <div class="mt-4 p-3 rounded-2xl bg-sky-50 border border-sky-200 text-xs text-sky-900 font-semibold space-y-1">
+                    <div class="font-extrabold text-sky-950">⌨️ Bilgisayar Klavye Kısayolları:</div>
+                    <div>• <kbd class="px-1.5 py-0.5 bg-white rounded border border-sky-300 font-bold">↑</kbd> İleri Git &nbsp;|&nbsp; <kbd class="px-1.5 py-0.5 bg-white rounded border border-sky-300 font-bold">←</kbd> / <kbd class="px-1.5 py-0.5 bg-white rounded border border-sky-300 font-bold">→</kbd> Dön</div>
+                    <div>• <kbd class="px-1.5 py-0.5 bg-white rounded border border-sky-300 font-bold">Boşluk</kbd> Ödülü Al &nbsp;|&nbsp; <kbd class="px-1.5 py-0.5 bg-white rounded border border-sky-300 font-bold">R</kbd> Sıfırla</div>
+                </div>
+            </div>
+
+            <!-- SAĞ / ANA PANEL: Uzaktan Sabit Kameralı 3D Oyun Dünyası + Altta Öğrenci Kâğıt Sembolleri -->
+            <div class="lg:col-span-8 bg-gradient-to-b from-sky-500 to-cyan-600 p-3.5 md:p-5 rounded-3xl shadow-xl border-4 border-sky-300 flex flex-col justify-between">
+                <div class="flex items-center justify-between mb-2.5 px-1 text-white">
+                    <span class="font-bold text-xs md:text-sm flex items-center gap-1.5 bg-black/25 px-3 py-1 rounded-full">
+                        🌍 3D Macera Adası (4x4)
+                    </span>
+                    <div class="flex items-center gap-2">
+                        <span id="direction-indicator" class="font-bold text-xs bg-amber-400 text-amber-950 px-3 py-1 rounded-full shadow-sm">
+                            Yön: Kuzey (↑)
+                        </span>
+                        <button onclick="resetSimulation()" class="text-xs font-extrabold bg-white/25 hover:bg-white/40 text-white px-3 py-1 rounded-full transition">
+                            🔄 Sahneyi Sıfırla
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 3D Sahne Çerçevesi -->
+                <div id="stage-frame" class="w-full h-[340px] md:h-[400px] rounded-2xl overflow-hidden shadow-inner border-4 border-sky-200/60 bg-sky-300 relative">
+                    <div id="three-container"></div>
+                    <!-- Bölüm Sonu Durum Yazısı (Başarılı / Başarısız) -->
+                    <div id="status-overlay" class="hidden absolute inset-0 bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center p-4 z-20">
+                        <div id="status-banner" class="px-6 py-5 rounded-3xl border-4 shadow-2xl text-center transform scale-100 transition-all">
+                            <div id="status-banner-title" class="game-font text-2xl md:text-3xl font-bold tracking-wide"></div>
+                            <div id="status-banner-sub" class="text-xs md:text-sm font-extrabold mt-1"></div>
+                            <button id="retry-btn" onclick="resetSimulation()" class="hidden mt-4 btn-3d px-6 py-2.5 rounded-2xl bg-white text-rose-700 hover:bg-rose-50 font-extrabold text-sm md:text-base border-2 border-rose-200 shadow-lg cursor-pointer">
+                                🔄 Tekrar Dene
+                            </button>
+                            <button id="next-level-modal-btn" onclick="nextLevel()" class="hidden mt-4 btn-3d px-6 py-2.5 rounded-2xl bg-white text-emerald-700 hover:bg-emerald-50 font-extrabold text-sm md:text-base border-2 border-emerald-200 shadow-lg cursor-pointer">
+                                Yeni Bölüm ➔
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Canlı Rehber Mesaj Balonu -->
+                <div id="feedback-box" class="mt-3 p-2.5 rounded-2xl bg-white border-2 border-sky-200 text-center text-sm font-extrabold text-slate-700 shadow-md transition-all">
+                    Aşağıdaki sembolleri 4x4 kâğıdına çiz (veya tıklayarak doğrudan test et)!
+                </div>
+
+                <!-- ALT KISIM: Öğrencilerin Kâğıtlara Çizeceği Komut Sembolleri -->
+                <div class="mt-3 bg-white/95 backdrop-blur-md p-3.5 rounded-2xl border-2 border-amber-300 shadow-md">
+                    <div class="flex items-center justify-between mb-2.5 px-1">
+                        <span class="text-xs md:text-sm font-extrabold text-slate-800 flex items-center gap-1.5">
+                            ✏️ Öğrencilerin 4x4 Kâğıda Çizeceği Komut Sembolleri
+                        </span>
+                        <span class="text-[11px] font-bold text-slate-500">Tıklayarak anında test edebilirsin</span>
+                    </div>
+
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                        <button id="btn-cmd-MOVE" onclick="handleCommandInput('MOVE')" class="btn-3d relative flex flex-col items-center justify-center p-2.5 rounded-2xl bg-gradient-to-b from-blue-500 to-blue-700 text-white font-extrabold border-2 border-blue-300">
+                            <span id="tick-MOVE" class="hidden absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-emerald-400 text-slate-950 text-[10px] font-black flex items-center justify-center shadow">✓</span>
+                            <span class="text-3xl leading-none mb-1">↑</span>
+                            <span class="text-xs">İleri Git (Mavi)</span>
+                        </button>
+                        <button id="btn-cmd-LEFT" onclick="handleCommandInput('LEFT')" class="btn-3d relative flex flex-col items-center justify-center p-2.5 rounded-2xl bg-gradient-to-b from-purple-500 to-purple-700 text-white font-extrabold border-2 border-purple-300">
+                            <span id="tick-LEFT" class="hidden absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-emerald-400 text-slate-950 text-[10px] font-black flex items-center justify-center shadow">✓</span>
+                            <span class="text-3xl leading-none mb-1">↺</span>
+                            <span class="text-xs">Sola Dön (Mor)</span>
+                        </button>
+                        <button id="btn-cmd-RIGHT" onclick="handleCommandInput('RIGHT')" class="btn-3d relative flex flex-col items-center justify-center p-2.5 rounded-2xl bg-gradient-to-b from-emerald-500 to-green-700 text-white font-extrabold border-2 border-emerald-300">
+                            <span id="tick-RIGHT" class="hidden absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-white text-emerald-700 text-[10px] font-black flex items-center justify-center shadow">✓</span>
+                            <span class="text-3xl leading-none mb-1">↻</span>
+                            <span class="text-xs">Sağa Dön (Yeşil)</span>
+                        </button>
+                        <button id="btn-cmd-COLLECT" onclick="handleCommandInput('COLLECT')" class="btn-3d relative flex flex-col items-center justify-center p-2.5 rounded-2xl bg-gradient-to-b from-rose-500 to-red-700 text-white font-extrabold border-2 border-rose-300">
+                            <span id="tick-COLLECT" class="hidden absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-emerald-400 text-slate-950 text-[10px] font-black flex items-center justify-center shadow">✓</span>
+                            <span id="collect-btn-icon" class="text-3xl leading-none mb-1">🦴</span>
+                            <span id="collect-btn-label" class="text-xs">Kemiği Al (Kırmızı)</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Çevrimdışı Oyun Ses Efektleri (Web Audio API)
+        const AudioEngine = {
+            ctx: null,
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) this.ctx = new AudioCtx();
+                }
+            },
+            playTone(freq, type, duration, delay = 0) {
+                try {
+                    this.init();
+                    if (!this.ctx) return;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(freq, this.ctx.currentTime + delay);
+                    gain.gain.setValueAtTime(0.12, this.ctx.currentTime + delay);
+                    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + delay + duration);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(this.ctx.currentTime + delay);
+                    osc.stop(this.ctx.currentTime + delay + duration);
+                } catch (e) {}
+            },
+            step() { this.playTone(340, 'sine', 0.12); },
+            turn() { this.playTone(460, 'triangle', 0.1); },
+            error() {
+                this.playTone(180, 'sawtooth', 0.18, 0);
+                this.playTone(140, 'sawtooth', 0.22, 0.12);
+            },
+            win() {
+                this.playTone(523.25, 'triangle', 0.15, 0);
+                this.playTone(659.25, 'triangle', 0.15, 0.12);
+                this.playTone(783.99, 'triangle', 0.25, 0.24);
+                this.playTone(1046.5, 'sine', 0.35, 0.38);
+            }
+        };
+
+        // Karakter Meta Verileri
+        const CHARACTERS = [
+            { id: 'dog', name: 'Çomar', role: '3D Çoban Köpeği', emoji: '🐶', rewardEmoji: '🦴', rewardName: 'Kemiği', color: 'bg-amber-100 border-amber-300' },
+            { id: 'turtle', name: 'Tosbik', role: '3D Kâşif Kaplumbağa', emoji: '🐢', rewardEmoji: '🍓', rewardName: 'Çileği', color: 'bg-emerald-100 border-emerald-300' },
+            { id: 'bee', name: 'Vızvız', role: '3D Çalışkan Arı', emoji: '🐝', rewardEmoji: '🌻', rewardName: 'Ayçiçeğini', color: 'bg-yellow-100 border-yellow-300' },
+            { id: 'fox', name: 'Kızıl', role: '3D Kurnaz Tilki', emoji: '🦊', rewardEmoji: '🍎', rewardName: 'Elmayı', color: 'bg-orange-100 border-orange-300' },
+            { id: 'penguin', name: 'Pingu', role: '3D Buzul Pengueni', emoji: '🐧', rewardEmoji: '🐟', rewardName: 'Balığı', color: 'bg-sky-100 border-sky-300' }
+        ];
+
+        // ==========================================
+        // 10 MACERA HARİTASI (KOLAYDAN ZORA)
+        // ==========================================
+        const LEVELS = [
+            {
+                id: 1,
+                title: 'Bölüm 1: Tanışma (Düz Hat)',
+                goal: 'Engel yok! Düz ilerle ve 3D ödülü topla.',
+                start: { r: 3, c: 1, dir: 0 },
+                reward: { r: 0, c: 1 },
+                obstacles: []
+            },
+            {
+                id: 2,
+                title: 'Bölüm 2: İlk Engel ve Tek Dönüş',
+                goal: 'Kayanın önünden tek dönüş yaparak L rotasıyla ödüle ulaş!',
+                start: { r: 3, c: 1, dir: 0 },
+                reward: { r: 1, c: 3 },
+                obstacles: [{ r: 0, c: 1, type: 'rock' }]
+            },
+            {
+                id: 3,
+                title: 'Bölüm 3: Yön Farkındalığı',
+                goal: 'Karakter ödüle ters yöne bakıyor! Önce doğru yöne dön.',
+                start: { r: 2, c: 2, dir: 180 },
+                reward: { r: 0, c: 1 },
+                obstacles: [
+                    { r: 3, c: 2, type: 'tree' },
+                    { r: 1, c: 2, type: 'rock' }
+                ]
+            },
+            {
+                id: 4,
+                title: 'Bölüm 4: U Dönüşü',
+                goal: 'Ortadaki engellerin etrafından U çizerek hedefin arkasına dolan!',
+                start: { r: 2, c: 0, dir: 0 },
+                reward: { r: 2, c: 2 },
+                obstacles: [
+                    { r: 1, c: 1, type: 'rock' },
+                    { r: 2, c: 1, type: 'tree' },
+                    { r: 3, c: 1, type: 'rock' }
+                ]
+            },
+            {
+                id: 5,
+                title: 'Bölüm 5: Zikzak Rotası',
+                goal: 'Sağa ve sola ardışık dönüşlerle merdiven koridorunu aş!',
+                start: { r: 3, c: 0, dir: 0 },
+                reward: { r: 1, c: 2 },
+                obstacles: [
+                    { r: 1, c: 0, type: 'tree' },
+                    { r: 3, c: 1, type: 'rock' },
+                    { r: 0, c: 1, type: 'rock' },
+                    { r: 2, c: 2, type: 'tree' }
+                ]
+            },
+            {
+                id: 6,
+                title: 'Bölüm 6: Kör Nokta (Yanıltıcı Yol)',
+                goal: 'Çıkmaz sokağa dikkat et! Doğru rotadan dolaşarak ödüle var.',
+                start: { r: 3, c: 1, dir: 0 },
+                reward: { r: 0, c: 2 },
+                obstacles: [
+                    { r: 1, c: 1, type: 'rock' },
+                    { r: 1, c: 2, type: 'tree' },
+                    { r: 1, c: 3, type: 'rock' },
+                    { r: 3, c: 0, type: 'tree' }
+                ]
+            },
+            {
+                id: 7,
+                title: 'Bölüm 7: Sınırları Kullanma',
+                goal: 'Orta alan kapalı! Haritanın dış kenarlarını takip ederek ilerle.',
+                start: { r: 3, c: 0, dir: 0 },
+                reward: { r: 3, c: 3 },
+                obstacles: [
+                    { r: 1, c: 1, type: 'rock' },
+                    { r: 1, c: 2, type: 'tree' },
+                    { r: 2, c: 1, type: 'tree' },
+                    { r: 2, c: 2, type: 'rock' },
+                    { r: 3, c: 1, type: 'rock' }
+                ]
+            },
+            {
+                id: 8,
+                title: 'Bölüm 8: Dar Koridor',
+                goal: 'Güneye bakarken sağ-sol ayrımına dikkat et ve dar geçitten geç!',
+                start: { r: 0, c: 0, dir: 180 },
+                reward: { r: 0, c: 3 },
+                obstacles: [
+                    { r: 0, c: 1, type: 'tree' },
+                    { r: 1, c: 1, type: 'rock' },
+                    { r: 3, c: 0, type: 'rock' },
+                    { r: 2, c: 3, type: 'tree' },
+                    { r: 1, c: 2, type: 'rock' }
+                ]
+            },
+            {
+                id: 9,
+                title: 'Bölüm 9: Sarmal Rota',
+                goal: 'Merkezdeki ödülün üç tarafı kapalı! Açık girişi bulup sarmal çiz.',
+                start: { r: 3, c: 0, dir: 90 },
+                reward: { r: 1, c: 1 },
+                obstacles: [
+                    { r: 2, c: 0, type: 'rock' },
+                    { r: 2, c: 1, type: 'tree' },
+                    { r: 1, c: 0, type: 'tree' },
+                    { r: 0, c: 1, type: 'rock' },
+                    { r: 0, c: 2, type: 'tree' },
+                    { r: 2, c: 2, type: 'rock' }
+                ]
+            },
+            {
+                id: 10,
+                title: 'Bölüm 10: Final Sınavı (Tam Labirent)',
+                goal: 'Tüm becerilerini birleştir ve labirentteki büyük ödüle ulaş!',
+                start: { r: 3, c: 3, dir: 180 },
+                reward: { r: 1, c: 1 },
+                obstacles: [
+                    { r: 2, c: 3, type: 'rock' },
+                    { r: 2, c: 2, type: 'tree' },
+                    { r: 1, c: 2, type: 'rock' },
+                    { r: 3, c: 0, type: 'tree' },
+                    { r: 1, c: 0, type: 'rock' },
+                    { r: 0, c: 1, type: 'tree' },
+                    { r: 2, c: 1, type: 'rock' }
+                ]
+            }
+        ];
+
+        // Oyun Durumu
+        let currentLevelIdx = 0;
+        let selectedChar = CHARACTERS[0];
+        let charPos = { r: 2, c: 1 };
+        let charDir = 0; // 0: Kuzey (-Z), 90: Doğu (+X), 180: Güney (+Z), 270: Batı (-X)
+        let rewardCollected = false;
+        let isWalking = false;
+        let isStepBusy = false;
+        let walkTimer = null;
+        let score = 0;
+
+        // ==========================================
+        // THREE.JS 3D MOTORU (UZAKTAN SABİT KAMERA)
+        // ==========================================
+        let scene, camera, renderer;
+        let worldGroup, obstaclesGroup, rewardMesh, charMeshGroup;
+        let charLimbs = { fl: null, fr: null, bl: null, br: null, tail: null, wingL: null, wingR: null };
+        let targetWorldPos = new THREE.Vector3();
+        let targetRotY = 0;
+        let walkCycleTime = 0;
+
+        function gridToWorld(r, c) {
+            return new THREE.Vector3((c - 1.5) * 2.0, 0, (r - 1.5) * 2.0);
+        }
+
+        function initThreeScene() {
+            const container = document.getElementById('three-container');
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x7dd3fc);
+            scene.fog = new THREE.FogExp2(0x7dd3fc, 0.018);
+
+            // Uzaktan sabit, tüm 4x4 adayı net gören izometrik kamera
+            camera = new THREE.PerspectiveCamera(38, container.clientWidth / container.clientHeight, 0.1, 100);
+            camera.position.set(0, 11.2, 11.6);
+            camera.lookAt(0, 0.2, 0.2);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            container.appendChild(renderer.domElement);
+
+            // Işıklandırma
+            const hemiLight = new THREE.HemisphereLight(0xffffff, 0x3f6212, 0.88);
+            hemiLight.position.set(0, 15, 0);
+            scene.add(hemiLight);
+
+            const dirLight = new THREE.DirectionalLight(0xfffbeb, 0.95);
+            dirLight.position.set(7, 14, 9);
+            dirLight.castShadow = true;
+            dirLight.shadow.mapSize.width = 1024;
+            dirLight.shadow.mapSize.height = 1024;
+            dirLight.shadow.camera.near = 1;
+            dirLight.shadow.camera.far = 35;
+            const d = 6.5;
+            dirLight.shadow.camera.left = -d;
+            dirLight.shadow.camera.right = d;
+            dirLight.shadow.camera.top = d;
+            dirLight.shadow.camera.bottom = -d;
+            scene.add(dirLight);
+
+            // 3D Ada Tabanı ve 4x4 Çim Karoları
+            worldGroup = new THREE.Group();
+            scene.add(worldGroup);
+
+            const baseGeo = new THREE.BoxGeometry(8.6, 1.1, 8.6);
+            const baseMat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.9 });
+            const baseMesh = new THREE.Mesh(baseGeo, baseMat);
+            baseMesh.position.y = -0.65;
+            baseMesh.receiveShadow = true;
+            worldGroup.add(baseMesh);
+
+            for (let r = 0; r < 4; r++) {
+                for (let c = 0; c < 4; c++) {
+                    const isEven = (r + c) % 2 === 0;
+                    const tileGeo = new THREE.BoxGeometry(1.9, 0.28, 1.9);
+                    const tileMat = new THREE.MeshStandardMaterial({
+                        color: isEven ? 0x84cc16 : 0x65a30d,
+                        roughness: 0.75
+                    });
+                    const tile = new THREE.Mesh(tileGeo, tileMat);
+                    const pos = gridToWorld(r, c);
+                    tile.position.set(pos.x, -0.14, pos.z);
+                    tile.receiveShadow = true;
+                    worldGroup.add(tile);
+                }
+            }
+
+            // Dekoratif 3D Bulutlar
+            create3DCloud(-6.5, 5.2, -5.5);
+            create3DCloud(6.8, 5.8, -4.5);
+            create3DCloud(0, 6.4, -7.8);
+
+            obstaclesGroup = new THREE.Group();
+            scene.add(obstaclesGroup);
+
+            buildLevel3D();
+            buildCharacter3D(selectedChar.id);
+
+            window.addEventListener('resize', onWindowResize);
+        }
+
+        function create3DCloud(x, y, z) {
+            const cloud = new THREE.Group();
+            const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
+            const g1 = new THREE.Mesh(new THREE.SphereGeometry(0.8, 12, 12), mat);
+            const g2 = new THREE.Mesh(new THREE.SphereGeometry(0.6, 12, 12), mat);
+            const g3 = new THREE.Mesh(new THREE.SphereGeometry(0.65, 12, 12), mat);
+            g2.position.set(0.75, -0.15, 0);
+            g3.position.set(-0.7, -0.1, 0.2);
+            cloud.add(g1, g2, g3);
+            cloud.position.set(x, y, z);
+            scene.add(cloud);
+        }
+
+        function buildLevel3D() {
+            while (obstaclesGroup.children.length > 0) {
+                obstaclesGroup.remove(obstaclesGroup.children[0]);
+            }
+            if (rewardMesh) {
+                scene.remove(rewardMesh);
+                rewardMesh = null;
+            }
+
+            const level = LEVELS[currentLevelIdx];
+
+            level.obstacles.forEach(obs => {
+                const pos = gridToWorld(obs.r, obs.c);
+                if (obs.type === 'rock') {
+                    const rockGeo = new THREE.DodecahedronGeometry(0.68, 0);
+                    const rockMat = new THREE.MeshStandardMaterial({ color: 0x64748b, flatShading: true, roughness: 0.85 });
+                    const rock = new THREE.Mesh(rockGeo, rockMat);
+                    rock.position.set(pos.x, 0.52, pos.z);
+                    rock.rotation.set(0.4, 0.7, 0.2);
+                    rock.castShadow = true;
+                    rock.receiveShadow = true;
+                    obstaclesGroup.add(rock);
+                } else {
+                    const tree = new THREE.Group();
+                    const trunk = new THREE.Mesh(
+                        new THREE.CylinderGeometry(0.18, 0.24, 0.65, 8),
+                        new THREE.MeshStandardMaterial({ color: 0x78350f })
+                    );
+                    trunk.position.y = 0.32;
+                    trunk.castShadow = true;
+
+                    const leaves1 = new THREE.Mesh(
+                        new THREE.ConeGeometry(0.68, 1.0, 8),
+                        new THREE.MeshStandardMaterial({ color: 0x15803d, flatShading: true })
+                    );
+                    leaves1.position.y = 0.95;
+                    leaves1.castShadow = true;
+
+                    const leaves2 = new THREE.Mesh(
+                        new THREE.ConeGeometry(0.5, 0.85, 8),
+                        new THREE.MeshStandardMaterial({ color: 0x22c55e, flatShading: true })
+                    );
+                    leaves2.position.y = 1.45;
+                    leaves2.castShadow = true;
+
+                    tree.add(trunk, leaves1, leaves2);
+                    tree.position.set(pos.x, 0, pos.z);
+                    obstaclesGroup.add(tree);
+                }
+            });
+
+            rewardMesh = create3DRewardModel(selectedChar.id);
+            const rPos = gridToWorld(level.reward.r, level.reward.c);
+            rewardMesh.position.set(rPos.x, 0.65, rPos.z);
+            rewardMesh.visible = !rewardCollected;
+            scene.add(rewardMesh);
+        }
+
+        function create3DRewardModel(charId) {
+            const group = new THREE.Group();
+            if (charId === 'dog') {
+                const mat = new THREE.MeshStandardMaterial({ color: 0xfefce8, roughness: 0.3 });
+                const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.65, 10), mat);
+                shaft.rotation.z = Math.PI / 2;
+                const k1 = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 10), mat); k1.position.set(-0.32, 0.08, 0);
+                const k2 = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 10), mat); k2.position.set(-0.32, -0.08, 0);
+                const k3 = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 10), mat); k3.position.set(0.32, 0.08, 0);
+                const k4 = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 10), mat); k4.position.set(0.32, -0.08, 0);
+                group.add(shaft, k1, k2, k3, k4);
+            } else if (charId === 'turtle') {
+                const body = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.55, 12), new THREE.MeshStandardMaterial({ color: 0xf43f5e }));
+                body.rotation.x = Math.PI;
+                const leaf = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.05, 0.12, 8), new THREE.MeshStandardMaterial({ color: 0x22c55e }));
+                leaf.position.y = 0.28;
+                group.add(body, leaf);
+            } else if (charId === 'bee') {
+                const center = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.14, 14), new THREE.MeshStandardMaterial({ color: 0x451a03 }));
+                center.rotation.x = Math.PI / 2;
+                const petals = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.11, 8, 14), new THREE.MeshStandardMaterial({ color: 0xfacc15 }));
+                group.add(center, petals);
+            } else if (charId === 'fox') {
+                const apple = new THREE.Mesh(new THREE.SphereGeometry(0.32, 14, 14), new THREE.MeshStandardMaterial({ color: 0xdc2626 }));
+                const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.2, 6), new THREE.MeshStandardMaterial({ color: 0x78350f }));
+                stem.position.y = 0.34;
+                group.add(apple, stem);
+            } else {
+                const fish = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 12), new THREE.MeshStandardMaterial({ color: 0x0284c7 }));
+                fish.scale.set(1.4, 0.75, 0.55);
+                const tail = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.3, 6), new THREE.MeshStandardMaterial({ color: 0x38bdf8 }));
+                tail.rotation.z = -Math.PI / 2;
+                tail.position.x = -0.45;
+                group.add(fish, tail);
+            }
+            group.traverse(m => { if (m.isMesh) m.castShadow = true; });
+            return group;
+        }
+
+        function buildCharacter3D(charId) {
+            if (charMeshGroup) scene.remove(charMeshGroup);
+
+            const root = new THREE.Group();
+            charLimbs = { fl: null, fr: null, bl: null, br: null, tail: null, wingL: null, wingR: null };
+
+            const addEyes = (parent, y, z, sep = 0.16) => {
+                const eyeMat = new THREE.MeshStandardMaterial({ color: 0x0f172a });
+                const whiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff });
+                [-sep, sep].forEach(x => {
+                    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 8), eyeMat);
+                    eye.position.set(x, y, z);
+                    const shine = new THREE.Mesh(new THREE.SphereGeometry(0.025, 6, 6), whiteMat);
+                    shine.position.set(x + 0.02, y + 0.02, z + 0.05);
+                    parent.add(eye, shine);
+                });
+            };
+
+            const makeLeg = (color, x, y, z) => {
+                const leg = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.09, 0.08, 0.34, 8),
+                    new THREE.MeshStandardMaterial({ color })
+                );
+                leg.position.set(x, y, z);
+                leg.castShadow = true;
+                root.add(leg);
+                return leg;
+            };
+
+            if (charId === 'dog') {
+                const body = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.45, 0.85), new THREE.MeshStandardMaterial({ color: 0xf59e0b }));
+                body.position.set(0, 0.45, 0);
+                const collar = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.12, 0.18), new THREE.MeshStandardMaterial({ color: 0xdc2626 }));
+                collar.position.set(0, 0.56, -0.32);
+                const head = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.5, 0.52), new THREE.MeshStandardMaterial({ color: 0xfbbf24 }));
+                head.position.set(0, 0.82, -0.34);
+                const snout = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.2, 0.24), new THREE.MeshStandardMaterial({ color: 0xfef3c7 }));
+                snout.position.set(0, 0.74, -0.64);
+                const nose = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 8), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+                nose.position.set(0, 0.82, -0.75);
+                const earL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.32, 0.18), new THREE.MeshStandardMaterial({ color: 0x78350f }));
+                earL.position.set(-0.32, 0.78, -0.32);
+                const earR = earL.clone(); earR.position.x = 0.32;
+                const tail = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.34, 0.12), new THREE.MeshStandardMaterial({ color: 0x92400e }));
+                tail.position.set(0, 0.65, 0.46);
+                tail.rotation.x = 0.5;
+
+                root.add(body, collar, head, snout, nose, earL, earR, tail);
+                addEyes(root, 0.9, -0.61, 0.15);
+                charLimbs.fl = makeLeg(0xfef3c7, -0.22, 0.17, -0.26);
+                charLimbs.fr = makeLeg(0xfef3c7, 0.22, 0.17, -0.26);
+                charLimbs.bl = makeLeg(0xfef3c7, -0.22, 0.17, 0.26);
+                charLimbs.br = makeLeg(0xfef3c7, 0.22, 0.17, 0.26);
+                charLimbs.tail = tail;
+            } else if (charId === 'turtle') {
+                const shell = new THREE.Mesh(new THREE.SphereGeometry(0.55, 14, 12, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x059669, flatShading: true }));
+                shell.position.set(0, 0.24, 0.05);
+                const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.58, 0.1, 14), new THREE.MeshStandardMaterial({ color: 0x064e3b }));
+                rim.position.set(0, 0.24, 0.05);
+                const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 10), new THREE.MeshStandardMaterial({ color: 0x4ade80 }));
+                head.position.set(0, 0.38, -0.62);
+                root.add(shell, rim, head);
+                addEyes(root, 0.44, -0.8, 0.1);
+                charLimbs.fl = makeLeg(0x4ade80, -0.38, 0.15, -0.28);
+                charLimbs.fr = makeLeg(0x4ade80, 0.38, 0.15, -0.28);
+                charLimbs.bl = makeLeg(0x4ade80, -0.38, 0.15, 0.32);
+                charLimbs.br = makeLeg(0x4ade80, 0.38, 0.15, 0.32);
+            } else if (charId === 'bee') {
+                const body = new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 14), new THREE.MeshStandardMaterial({ color: 0xfacc15 }));
+                body.scale.set(0.95, 0.9, 1.35);
+                body.position.set(0, 0.72, 0.05);
+                const stripe = new THREE.Mesh(new THREE.TorusGeometry(0.39, 0.06, 8, 16), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+                stripe.position.set(0, 0.72, 0.08);
+                const head = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 12), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+                head.position.set(0, 0.78, -0.52);
+                const wingMat = new THREE.MeshStandardMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.85 });
+                const wingL = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.04, 0.28), wingMat);
+                wingL.position.set(-0.45, 0.96, 0);
+                const wingR = wingL.clone(); wingR.position.x = 0.45;
+                root.add(body, stripe, head, wingL, wingR);
+                addEyes(root, 0.84, -0.76, 0.12);
+                charLimbs.wingL = wingL;
+                charLimbs.wingR = wingR;
+            } else if (charId === 'fox') {
+                const body = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.42, 0.82), new THREE.MeshStandardMaterial({ color: 0xea580c }));
+                body.position.set(0, 0.44, 0);
+                const head = new THREE.Mesh(new THREE.ConeGeometry(0.38, 0.58, 4), new THREE.MeshStandardMaterial({ color: 0xf97316 }));
+                head.rotation.x = -Math.PI / 2;
+                head.rotation.y = Math.PI / 4;
+                head.position.set(0, 0.78, -0.45);
+                const earL = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.24, 4), new THREE.MeshStandardMaterial({ color: 0x431407 }));
+                earL.position.set(-0.2, 1.02, -0.32);
+                const earR = earL.clone(); earR.position.x = 0.2;
+                const tail = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 10), new THREE.MeshStandardMaterial({ color: 0xea580c }));
+                tail.scale.set(0.8, 0.8, 1.7);
+                tail.position.set(0, 0.54, 0.55);
+                root.add(body, head, earL, earR, tail);
+                addEyes(root, 0.84, -0.62, 0.13);
+                charLimbs.fl = makeLeg(0x1e293b, -0.19, 0.16, -0.25);
+                charLimbs.fr = makeLeg(0x1e293b, 0.19, 0.16, -0.25);
+                charLimbs.bl = makeLeg(0x1e293b, -0.19, 0.16, 0.25);
+                charLimbs.br = makeLeg(0x1e293b, 0.19, 0.16, 0.25);
+                charLimbs.tail = tail;
+            } else {
+                const body = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.42, 0.88, 12), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+                body.position.set(0, 0.52, 0);
+                const belly = new THREE.Mesh(new THREE.SphereGeometry(0.33, 12, 12), new THREE.MeshStandardMaterial({ color: 0xf8fafc }));
+                belly.scale.set(0.95, 1.2, 0.6);
+                belly.position.set(0, 0.48, -0.22);
+                const beak = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.24, 6), new THREE.MeshStandardMaterial({ color: 0xf59e0b }));
+                beak.rotation.x = -Math.PI / 2;
+                beak.position.set(0, 0.84, -0.44);
+                const wingL = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.48, 0.22), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
+                wingL.position.set(-0.42, 0.56, 0);
+                const wingR = wingL.clone(); wingR.position.x = 0.42;
+                root.add(body, belly, beak, wingL, wingR);
+                addEyes(root, 0.92, -0.34, 0.13);
+                charLimbs.fl = makeLeg(0xf97316, -0.18, 0.08, -0.1);
+                charLimbs.fr = makeLeg(0xf97316, 0.18, 0.08, -0.1);
+                charLimbs.wingL = wingL;
+                charLimbs.wingR = wingR;
+            }
+
+            root.traverse(m => { if (m.isMesh) m.castShadow = true; });
+
+            const startPos = gridToWorld(charPos.r, charPos.c);
+            root.position.copy(startPos);
+            targetWorldPos.copy(startPos);
+            targetRotY = -THREE.MathUtils.degToRad(charDir);
+            root.rotation.y = targetRotY;
+
+            charMeshGroup = root;
+            scene.add(charMeshGroup);
+        }
+
+        function onWindowResize() {
+            const container = document.getElementById('three-container');
+            if (!container || !renderer || !camera) return;
+            camera.aspect = container.clientWidth / container.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(container.clientWidth, container.clientHeight);
+        }
+
+        function animate3D() {
+            requestAnimationFrame(animate3D);
+
+            const t = performance.now() * 0.003;
+
+            if (rewardMesh && rewardMesh.visible) {
+                rewardMesh.rotation.y += 0.035;
+                rewardMesh.position.y = 0.65 + Math.sin(t * 1.4) * 0.14;
+            }
+
+            if (charMeshGroup) {
+                charMeshGroup.position.x += (targetWorldPos.x - charMeshGroup.position.x) * 0.2;
+                charMeshGroup.position.z += (targetWorldPos.z - charMeshGroup.position.z) * 0.2;
+                charMeshGroup.rotation.y += (targetRotY - charMeshGroup.rotation.y) * 0.22;
+
+                if (isWalking) {
+                    walkCycleTime += 0.35;
+                    charMeshGroup.position.y = Math.abs(Math.sin(walkCycleTime)) * 0.22;
+
+                    const swing = Math.sin(walkCycleTime * 1.5) * 0.45;
+                    if (charLimbs.fl) charLimbs.fl.rotation.x = swing;
+                    if (charLimbs.br) charLimbs.br.rotation.x = swing;
+                    if (charLimbs.fr) charLimbs.fr.rotation.x = -swing;
+                    if (charLimbs.bl) charLimbs.bl.rotation.x = -swing;
+                } else {
+                    charMeshGroup.position.y += (0 - charMeshGroup.position.y) * 0.2;
+                    if (charLimbs.fl) charLimbs.fl.rotation.x *= 0.8;
+                    if (charLimbs.fr) charLimbs.fr.rotation.x *= 0.8;
+                    if (charLimbs.bl) charLimbs.bl.rotation.x *= 0.8;
+                    if (charLimbs.br) charLimbs.br.rotation.x *= 0.8;
+                }
+
+                if (charLimbs.tail) charLimbs.tail.rotation.z = Math.sin(t * 3.5) * 0.35;
+                if (charLimbs.wingL) charLimbs.wingL.rotation.z = Math.sin(t * 7) * 0.35;
+                if (charLimbs.wingR) charLimbs.wingR.rotation.z = -Math.sin(t * 7) * 0.35;
+            }
+
+            if (renderer && scene && camera) {
+                renderer.render(scene, camera);
+            }
+        }
+
+        // ==========================================
+        // ARAYÜZ & OYUN MANTIĞI
+        // ==========================================
+        function renderCharacterCards() {
+            const listEl = document.getElementById('character-list');
+            listEl.innerHTML = '';
+
+            CHARACTERS.forEach(char => {
+                const isSelected = char.id === selectedChar.id;
+                const card = document.createElement('button');
+                card.type = 'button';
+                card.onclick = () => selectCharacter(char.id);
+                card.className = `flex items-center gap-3 p-2.5 rounded-2xl border-2 text-left transition-all ${
+                    isSelected
+                        ? 'bg-gradient-to-r from-amber-100 to-yellow-50 border-amber-500 shadow-md scale-[1.02]'
+                        : 'bg-slate-50 border-slate-200 hover:border-sky-400'
+                }`;
+
+                card.innerHTML = `
+                    <div class="w-11 h-11 shrink-0 rounded-xl border-2 ${char.color} flex items-center justify-center text-2xl">
+                        ${char.emoji}
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <div class="flex items-center justify-between">
+                            <h3 class="font-bold text-slate-800 text-sm truncate">${char.name}</h3>
+                            <span class="text-lg">${char.rewardEmoji}</span>
+                        </div>
+                        <p class="text-[11px] font-bold text-slate-500 truncate">${char.role}</p>
+                    </div>
+                `;
+                listEl.appendChild(card);
+            });
+        }
+
+        function selectCharacter(id) {
+            if (isStepBusy) return;
+            const found = CHARACTERS.find(c => c.id === id);
+            if (!found) return;
+            selectedChar = found;
+            document.getElementById('collect-btn-icon').textContent = selectedChar.rewardEmoji;
+            document.getElementById('collect-btn-label').textContent = `${selectedChar.rewardName} Al (Kırmızı)`;
+            AudioEngine.turn();
+            renderCharacterCards();
+            buildCharacter3D(selectedChar.id);
+            buildLevel3D();
+            showFeedback(`${selectedChar.name} 3D sahneye indi! Kâğıda ${selectedChar.rewardEmoji} sembolünü kırmızı renkle çizmeyi unutma.`, 'info');
+        }
+
+        function updateDirectionLabel() {
+            const norm = ((charDir % 360) + 360) % 360;
+            const labels = {
+                0: 'Yön: Kuzey (↑)',
+                90: 'Yön: Doğu (→)',
+                180: 'Yön: Güney (↓)',
+                270: 'Yön: Batı (←)'
+            };
+            document.getElementById('direction-indicator').textContent = labels[norm] || 'Yön: Kuzey (↑)';
+        }
+
+        function handleCommandInput(cmd) {
+            if (isStepBusy) return;
+            isStepBusy = true;
+            const ok = executeSingleStep(cmd);
+            if (ok) {
+                showMiniTick(cmd);
+            }
+            clearTimeout(walkTimer);
+            walkTimer = setTimeout(() => {
+                isWalking = false;
+                isStepBusy = false;
+            }, 380);
+        }
+
+        let tickTimers = {};
+        function showMiniTick(cmd) {
+            const el = document.getElementById(`tick-${cmd}`);
+            if (!el) return;
+            el.classList.remove('hidden');
+            clearTimeout(tickTimers[cmd]);
+            tickTimers[cmd] = setTimeout(() => {
+                el.classList.add('hidden');
+            }, 900);
+        }
+
+        let overlayTimer = null;
+        function showStatusOverlay(isSuccess, title, subtitle) {
+            const overlay = document.getElementById('status-overlay');
+            const banner = document.getElementById('status-banner');
+            const titleEl = document.getElementById('status-banner-title');
+            const subEl = document.getElementById('status-banner-sub');
+            const retryBtn = document.getElementById('retry-btn');
+            const nextBtn = document.getElementById('next-level-modal-btn');
+
+            titleEl.textContent = title;
+            subEl.textContent = subtitle;
+
+            if (isSuccess) {
+                banner.className = 'px-6 py-5 rounded-3xl border-4 border-emerald-300 bg-emerald-600/95 text-white shadow-2xl text-center';
+                retryBtn.classList.add('hidden');
+                nextBtn.classList.remove('hidden');
+            } else {
+                banner.className = 'px-6 py-5 rounded-3xl border-4 border-rose-300 bg-rose-600/95 text-white shadow-2xl text-center';
+                retryBtn.classList.remove('hidden');
+                nextBtn.classList.add('hidden');
+            }
+
+            overlay.classList.remove('hidden');
+            clearTimeout(overlayTimer);
+        }
+
+        function hideStatusOverlay() {
+            clearTimeout(overlayTimer);
+            const overlay = document.getElementById('status-overlay');
+            const retryBtn = document.getElementById('retry-btn');
+            const nextBtn = document.getElementById('next-level-modal-btn');
+            if (overlay) overlay.classList.add('hidden');
+            if (retryBtn) retryBtn.classList.add('hidden');
+            if (nextBtn) nextBtn.classList.add('hidden');
+        }
+
+        function executeSingleStep(cmd) {
+            const level = LEVELS[currentLevelIdx];
+            const normalizedDir = ((charDir % 360) + 360) % 360;
+
+            if (cmd === 'RIGHT') {
+                charDir += 90;
+                targetRotY -= Math.PI / 2;
+                isWalking = true;
+                AudioEngine.turn();
+                updateDirectionLabel();
+                showFeedback('↻ Sağa dönüldü.', 'info');
+                return true;
+            }
+            if (cmd === 'LEFT') {
+                charDir -= 90;
+                targetRotY += Math.PI / 2;
+                isWalking = true;
+                AudioEngine.turn();
+                updateDirectionLabel();
+                showFeedback('↺ Sola dönüldü.', 'info');
+                return true;
+            }
+            if (cmd === 'MOVE') {
+                let nextR = charPos.r;
+                let nextC = charPos.c;
+
+                if (normalizedDir === 0) nextR -= 1;
+                else if (normalizedDir === 90) nextC += 1;
+                else if (normalizedDir === 180) nextR += 1;
+                else if (normalizedDir === 270) nextC -= 1;
+
+                if (nextR < 0 || nextR > 3 || nextC < 0 || nextC > 3) {
+                    AudioEngine.error();
+                    triggerErrorShake();
+                    showStatusOverlay(false, '❌ BAŞARISIZ, TEKRAR DENE!', 'Ada sınırına çarptın. Kâğıttaki yönü düzelt.');
+                    showFeedback('💥 Başarısız! Ada sınırına geldi, tekrar dene!', 'error');
+                    return false;
+                }
+
+                const hitObs = level.obstacles.some(o => o.r === nextR && o.c === nextC);
+                if (hitObs) {
+                    AudioEngine.error();
+                    triggerErrorShake();
+                    showStatusOverlay(false, '❌ BAŞARISIZ, TEKRAR DENE!', 'Engele çarptın! Etrafından dolaşmalısın.');
+                    showFeedback('🪨 Başarısız! Engele çarptı, tekrar dene!', 'error');
+                    return false;
+                }
+
+                charPos = { r: nextR, c: nextC };
+                targetWorldPos.copy(gridToWorld(charPos.r, charPos.c));
+                isWalking = true;
+                AudioEngine.step();
+                showFeedback(`↑ İlerledi: (${charPos.r}, ${charPos.c})`, 'info');
+                return true;
+            }
+            if (cmd === 'COLLECT') {
+                if (charPos.r === level.reward.r && charPos.c === level.reward.c && !rewardCollected) {
+                    rewardCollected = true;
+                    if (rewardMesh) rewardMesh.visible = false;
+                    score += 100;
+                    document.getElementById('score-val').textContent = score;
+                    updateStars();
+                    AudioEngine.win();
+                    showStatusOverlay(true, '🎉 BÖLÜM BAŞARILI!', `${selectedChar.name} ${selectedChar.rewardName.toLowerCase()} ödülünü topladı! (+100 Puan)`);
+                    showFeedback(`🎉 BÖLÜM BAŞARIYLA TAMAMLANDI! (+100 Puan)`, 'success');
+                    return true;
+                } else {
+                    AudioEngine.error();
+                    triggerErrorShake();
+                    showStatusOverlay(false, '❌ BAŞARISIZ, TEKRAR DENE!', `Bu karede toplanacak ${selectedChar.rewardName.toLowerCase()} yok!`);
+                    showFeedback(`⚠️ Başarısız! Bu karede ${selectedChar.rewardName.toLowerCase()} yok, tekrar dene!`, 'error');
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        function triggerErrorShake() {
+            const frame = document.getElementById('stage-frame');
+            frame.classList.remove('animate-shake');
+            void frame.offsetWidth;
+            frame.classList.add('animate-shake');
+
+            // Kullanıcının "Tekrar Dene" butonuna basmasını bekle
+            clearTimeout(walkTimer);
+            isWalking = false;
+            isStepBusy = true;
+        }
+
+        function updateStars() {
+            if (score >= 100) document.getElementById('star-1').classList.remove('opacity-30');
+            if (score >= 200) document.getElementById('star-2').classList.remove('opacity-30');
+            if (score >= 300) document.getElementById('star-3').classList.remove('opacity-30');
+        }
+
+        function prevLevel() {
+            if (isStepBusy) return;
+            currentLevelIdx = (currentLevelIdx - 1 + LEVELS.length) % LEVELS.length;
+            const lvl = LEVELS[currentLevelIdx];
+            document.getElementById('level-num').textContent = lvl.id;
+            document.getElementById('level-goal-text').textContent = `${lvl.title} — ${lvl.goal}`;
+            buildLevel3D();
+            resetSimulation();
+        }
+
+        function nextLevel() {
+            if (isStepBusy) return;
+            currentLevelIdx = (currentLevelIdx + 1) % LEVELS.length;
+            const lvl = LEVELS[currentLevelIdx];
+            document.getElementById('level-num').textContent = lvl.id;
+            document.getElementById('level-goal-text').textContent = `${lvl.title} — ${lvl.goal}`;
+            buildLevel3D();
+            resetSimulation();
+        }
+
+        function resetSimulation(showMsg = true) {
+            const lvl = LEVELS[currentLevelIdx];
+            charPos = { r: lvl.start.r, c: lvl.start.c };
+            charDir = lvl.start.dir;
+            rewardCollected = false;
+            isWalking = false;
+            isStepBusy = false;
+            hideStatusOverlay();
+
+            if (rewardMesh) rewardMesh.visible = true;
+            if (charMeshGroup) {
+                const startW = gridToWorld(charPos.r, charPos.c);
+                charMeshGroup.position.copy(startW);
+                targetWorldPos.copy(startW);
+                targetRotY = -THREE.MathUtils.degToRad(charDir);
+                charMeshGroup.rotation.y = targetRotY;
+            }
+
+            updateDirectionLabel();
+            if (showMsg) {
+                showFeedback('Karakter başlangıç karesine döndü. Aşağıdaki sembollerle yönlendirebilirsin!', 'neutral');
+            }
+        }
+
+        function showFeedback(message, type) {
+            const box = document.getElementById('feedback-box');
+            box.textContent = message;
+            box.className = 'mt-3 p-2.5 rounded-2xl border-2 text-center text-sm font-extrabold shadow-md transition-all ';
+
+            if (type === 'error') {
+                box.className += 'bg-rose-50 border-rose-400 text-rose-700';
+            } else if (type === 'success') {
+                box.className += 'bg-amber-100 border-amber-400 text-amber-900';
+            } else if (type === 'info') {
+                box.className += 'bg-sky-50 border-sky-300 text-sky-800';
+            } else {
+                box.className += 'bg-white border-sky-200 text-slate-700';
+            }
+        }
+
+        // Bilgisayar Klavye Desteği
+        window.addEventListener('keydown', (e) => {
+            if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+            if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                handleCommandInput('MOVE');
+            } else if (e.key === 'ArrowLeft') {
+                e.preventDefault();
+                handleCommandInput('LEFT');
+            } else if (e.key === 'ArrowRight') {
+                e.preventDefault();
+                handleCommandInput('RIGHT');
+            } else if (e.key === ' ') {
+                e.preventDefault();
+                handleCommandInput('COLLECT');
+            } else if (e.key === 'r' || e.key === 'R') {
+                e.preventDefault();
+                resetSimulation();
+            }
+        });
+
+        window.onload = function () {
+            const lvl = LEVELS[currentLevelIdx];
+            document.getElementById('level-goal-text').textContent = `${lvl.title} — ${lvl.goal}`;
+            renderCharacterCards();
+            initThreeScene();
+            animate3D();
+        };
+    </script>
+</body>
+</html>
